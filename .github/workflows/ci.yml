@@ -1,0 +1,50 @@
+name: C# Whitebox CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  test-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore
+      - name: Build
+        run: dotnet build --no-restore
+      - name: Test with Coverlet
+        run: |
+          dotnet test --no-build \
+            /p:CollectCoverage=true \
+            /p:CoverletOutputFormat=opencover \
+            /p:CoverletOutput=./coverage/coverage.opencover.xml \
+            /p:Threshold=70
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: BankApp.Tests/coverage/
+          retention-days: 14
+
+  sast-sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build with SonarAnalyzer
+        run: dotnet build BankApp/BankApp.csproj 2>&1 | tee sonar-build.log || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonar-build-log
+          path: sonar-build.log
+          retention-days: 14
